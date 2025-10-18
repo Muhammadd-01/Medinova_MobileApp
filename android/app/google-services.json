@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "608350455187",
+    "project_id": "medinovaapp-cc5b5",
+    "storage_bucket": "medinovaapp-cc5b5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:608350455187:android:efdf84fafed5d373329466",
+        "android_client_info": {
+          "package_name": "com.example.medinovaapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBO2ksJp-ftTIPNu8E7N604wjErBw1i4PY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
