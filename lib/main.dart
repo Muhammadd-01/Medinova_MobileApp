@@ -14,6 +14,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  debugPrint("🔥 Firebase initialized successfully!");
 
   // Initialize Supabase
   await Supabase.initialize(
@@ -21,6 +22,7 @@ void main() async {
     anonKey:
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhndmVreHZqbHNweGJpcXBsanZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA3MzkwNzUsImV4cCI6MjA3NjMxNTA3NX0.GaDk3IPbLNr9R4qN-tKfinkws4NBkQPV8fuH5jHLA_w',
   );
+  debugPrint("🟢 Supabase initialized successfully!");
 
   runApp(const MyApp());
 }
@@ -52,6 +54,7 @@ class _UploadScreenState extends State<UploadScreen> {
   XFile? _pickedImage;
   bool _loading = false;
   String? _uploadedUrl;
+  String _status = "Idle";
 
   final picker = ImagePicker();
   final supabase = Supabase.instance.client;
@@ -65,10 +68,19 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   Future<void> _uploadImage() async {
-    if (_pickedImage == null) return;
+    if (_pickedImage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please pick an image first.')),
+      );
+      return;
+    }
 
     try {
-      setState(() => _loading = true);
+      setState(() {
+        _loading = true;
+        _status = "Uploading to Supabase...";
+      });
+      debugPrint("🟡 Upload started...");
 
       final fileName = 'uploads/${DateTime.now().millisecondsSinceEpoch}.jpg';
 
@@ -80,19 +92,33 @@ class _UploadScreenState extends State<UploadScreen> {
             fileOptions: const FileOptions(contentType: 'image/jpeg'),
           );
 
+      debugPrint("✅ Supabase upload complete!");
+
       // Get public URL
       final publicUrl =
           supabase.storage.from('medinova-bucket').getPublicUrl(fileName);
+      debugPrint("🌍 Supabase public URL: $publicUrl");
 
       // Save URL in Firebase Firestore
+      setState(() => _status = "Saving URL to Firestore...");
       await firestore.collection('images').add({
         'url': publicUrl,
         'uploadedAt': DateTime.now(),
       });
 
-      setState(() => _uploadedUrl = publicUrl);
-    } catch (e) {
-      debugPrint('Error: $e');
+      debugPrint("🔥 Firestore document created successfully!");
+      setState(() {
+        _uploadedUrl = publicUrl;
+        _status = "✅ Upload completed successfully!";
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("✅ Uploaded and saved successfully!")),
+      );
+    } catch (e, st) {
+      debugPrint("❌ ERROR uploading: $e");
+      debugPrint("STACK TRACE: $st");
+      setState(() => _status = "❌ Error: $e");
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
       );
@@ -106,7 +132,8 @@ class _UploadScreenState extends State<UploadScreen> {
     if (kIsWeb) {
       return Image.network(_pickedImage!.path, height: 200, fit: BoxFit.cover);
     } else {
-      return Image.file(File(_pickedImage!.path), height: 200, fit: BoxFit.cover);
+      return Image.file(File(_pickedImage!.path),
+          height: 200, fit: BoxFit.cover);
     }
   }
 
@@ -121,6 +148,11 @@ class _UploadScreenState extends State<UploadScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _buildImagePreview(),
+              const SizedBox(height: 20),
+              Text(
+                _status,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 20),
               if (_uploadedUrl != null)
                 Column(
