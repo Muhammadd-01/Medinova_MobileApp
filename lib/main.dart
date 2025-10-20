@@ -3,14 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
+  // Initialize Firebase (optional, still needed if used elsewhere)
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -58,7 +57,6 @@ class _UploadScreenState extends State<UploadScreen> {
 
   final picker = ImagePicker();
   final supabase = Supabase.instance.client;
-  final firestore = FirebaseFirestore.instance;
 
   Future<void> _pickImage() async {
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
@@ -70,7 +68,7 @@ class _UploadScreenState extends State<UploadScreen> {
   Future<void> _uploadImage() async {
     if (_pickedImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please pick an image first.')),
+        const SnackBar(content: Text('⚠️ Please pick an image first.')),
       );
       return;
     }
@@ -83,9 +81,9 @@ class _UploadScreenState extends State<UploadScreen> {
       debugPrint("🟡 Upload started...");
 
       final fileName = 'uploads/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileBytes = await _pickedImage!.readAsBytes();
 
       // Upload to Supabase Storage
-      final fileBytes = await _pickedImage!.readAsBytes();
       await supabase.storage.from('medinova-bucket').uploadBinary(
             fileName,
             fileBytes,
@@ -94,33 +92,37 @@ class _UploadScreenState extends State<UploadScreen> {
 
       debugPrint("✅ Supabase upload complete!");
 
-      // Get public URL
+      // Get the public URL
       final publicUrl =
           supabase.storage.from('medinova-bucket').getPublicUrl(fileName);
-      debugPrint("🌍 Supabase public URL: $publicUrl");
 
-      // Save URL in Firebase Firestore
-      setState(() => _status = "Saving URL to Firestore...");
-      await firestore.collection('images').add({
-        'url': publicUrl,
-        'uploadedAt': DateTime.now(),
-      });
-
-      debugPrint("🔥 Firestore document created successfully!");
       setState(() {
         _uploadedUrl = publicUrl;
         _status = "✅ Upload completed successfully!";
+        _pickedImage = null;
       });
 
+      // ✅ Show success notification
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("✅ Uploaded and saved successfully!")),
+        SnackBar(
+          content: const Text("✅ Image uploaded to Supabase successfully!"),
+          backgroundColor: Colors.green.shade600,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
       );
+
+      debugPrint("🌍 Supabase public URL: $publicUrl");
     } catch (e, st) {
       debugPrint("❌ ERROR uploading: $e");
       debugPrint("STACK TRACE: $st");
       setState(() => _status = "❌ Error: $e");
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(
+          content: Text('❌ Error uploading: $e'),
+          backgroundColor: Colors.red.shade600,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     } finally {
       setState(() => _loading = false);
@@ -140,7 +142,7 @@ class _UploadScreenState extends State<UploadScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Medinova Image Upload")),
+      appBar: AppBar(title: const Text("Medinova Supabase Upload")),
       body: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Center(
@@ -157,7 +159,7 @@ class _UploadScreenState extends State<UploadScreen> {
               if (_uploadedUrl != null)
                 Column(
                   children: [
-                    const Text("✅ Uploaded Successfully!"),
+                    const Text("✅ Last uploaded image:"),
                     const SizedBox(height: 8),
                     Image.network(_uploadedUrl!, height: 150),
                     const SizedBox(height: 8),
